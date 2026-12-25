@@ -130,6 +130,7 @@ translations:
   to the buffer: verso il buffer
   to the head: verso la testa
   today: oggi
+  still in the head: ancora in testa
   unknown tag: tag sconosciuto
   yesterday: ieri
   "'{}' already exists. Replace the stored mesh?": "'{}' esiste già. Sostituire la mesh salvata?"
@@ -939,7 +940,7 @@ translations:
   Duplicate: Duplica
   Duplicated: Duplicato
   Duration: Durata
-  E-Stop (M112): Arresto emergenza (M112)
+  E-Stop (M112): Arresto (M112)
   E-Stop Confirmation: Conferma arresto emergenza
   EDDY CURRENT: EDDY CURRENT
   EMERGENCY STOP: ARRESTO EMERGENZA

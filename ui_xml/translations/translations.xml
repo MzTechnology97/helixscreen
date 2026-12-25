@@ -755,7 +755,7 @@
   <translation tag="Duplicate" de="Duplizieren" en="Duplicate" es="Duplicar" fr="Dupliquer" it="Duplica" ja="複製" pt="Duplicar" ru="Дублировать" zh="复制"/>
   <translation tag="Duplicated" de="Dupliziert" en="Duplicated" es="Duplicado" fr="Dupliqué" it="Duplicato" ja="複製しました" pt="Duplicado" ru="Дублировано" zh="已复制"/>
   <translation tag="Duration" de="Dauer" en="Duration" es="Duración" fr="Durée" it="Durata" ja="時間" pt="Duração" ru="Длительность" zh="持续时间"/>
-  <translation tag="E-Stop (M112)" de="Notaus (M112)" en="E-Stop (M112)" es="Parada de emergencia (M112)" fr="Arrêt d&apos;urgence (M112)" it="Arresto emergenza (M112)" ja="緊急停止 (M112)" pt="Parada de Emergência (M112)" ru="Авар. стоп (M112)" zh="急停 (M112)"/>
+  <translation tag="E-Stop (M112)" de="Notaus (M112)" en="E-Stop (M112)" es="Parada de emergencia (M112)" fr="Arrêt d&apos;urgence (M112)" it="Arresto (M112)" ja="緊急停止 (M112)" pt="Parada de Emergência (M112)" ru="Авар. стоп (M112)" zh="急停 (M112)"/>
   <translation tag="E-Stop Confirmation" de="Notaus-Bestätigung" en="E-Stop Confirmation" es="Confirmación de Parada de Emergencia" fr="Confirmation arrêt d&apos;urgence" it="Conferma arresto emergenza" ja="緊急停止の確認" pt="Confirmação de Parada de Emergência" ru="Подтверждение аварийной остановки" zh="急停确认"/>
   <translation tag="EDDY CURRENT" de="EDDY CURRENT" en="EDDY CURRENT" es="EDDY CURRENT" fr="EDDY CURRENT" it="EDDY CURRENT" ja="EDDY CURRENT" pt="EDDY CURRENT" ru="EDDY CURRENT" zh="EDDY CURRENT"/>
   <translation tag="EMERGENCY STOP" de="NOTAUS" en="EMERGENCY STOP" es="PARADA DE EMERGENCIA" fr="ARRÊT D&apos;URGENCE" it="ARRESTO EMERGENZA" ja="緊急停止" pt="PARADA DE EMERGÊNCIA" ru="АВАРИЙНАЯ ОСТАНОВКА" zh="紧急停止"/>
@@ -2976,6 +2976,7 @@
   <translation tag="started" de="gestartet" en="started" es="iniciado" fr="lancé" it="avviato" ja="開始" pt="iniciado" ru="запущено" zh="已启动"/>
   <translation tag="steppers" de="Schrittmotoren" en="steppers" es="motores paso a paso" fr="moteurs pas à pas" it="motori passo-passo" ja="ステッパー" pt="motores de passo" ru="шаговые двигатели" zh="步进电机"/>
   <translation tag="still" en="still" it="fermo"/>
+  <translation tag="still in the head" en="still in the head" it="ancora in testa"/>
   <translation tag="tall" de="hoch" en="tall" es="de alto" fr="de haut" it="di altezza" ja="高さ" pt="de altura" ru="высотой" zh="高"/>
   <translation tag="to the buffer" en="to the buffer" it="verso il buffer"/>
   <translation tag="to the head" en="to the head" it="verso la testa"/>

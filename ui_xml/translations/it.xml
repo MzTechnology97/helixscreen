@@ -755,7 +755,7 @@
   <translation tag="Duplicate" it="Duplica"/>
   <translation tag="Duplicated" it="Duplicato"/>
   <translation tag="Duration" it="Durata"/>
-  <translation tag="E-Stop (M112)" it="Arresto emergenza (M112)"/>
+  <translation tag="E-Stop (M112)" it="Arresto (M112)"/>
   <translation tag="E-Stop Confirmation" it="Conferma arresto emergenza"/>
   <translation tag="EDDY CURRENT" it="EDDY CURRENT"/>
   <translation tag="EMERGENCY STOP" it="ARRESTO EMERGENZA"/>
@@ -2976,6 +2976,7 @@
   <translation tag="started" it="avviato"/>
   <translation tag="steppers" it="motori passo-passo"/>
   <translation tag="still" it="fermo"/>
+  <translation tag="still in the head" it="ancora in testa"/>
   <translation tag="tall" it="di altezza"/>
   <translation tag="to the buffer" it="verso il buffer"/>
   <translation tag="to the head" it="verso la testa"/>
