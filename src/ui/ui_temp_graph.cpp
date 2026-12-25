@@ -1832,6 +1832,21 @@ static void push_target_sample(ui_temp_graph_t* graph, ui_temp_series_meta_t* me
     }
 }
 
+// Push one sample. The chart shifts, so it repaints whole: a hidden series only
+// stores the value. The K2's graph tracks ten sensors and shows one or two, and
+// repainting for each of them kept the T113 redrawing the page all the time.
+static void push_actual_sample(ui_temp_graph_t* graph, ui_temp_series_meta_t* meta, float temp) {
+    lv_display_t* disp = lv_obj_get_display(graph->chart);
+    if (!meta->visible) {
+        lv_display_enable_invalidation(disp, false);
+    }
+    lv_chart_set_next_value(graph->chart, meta->chart_series,
+                            static_cast<int32_t>(temp * TEMP_SCALE));
+    if (!meta->visible) {
+        lv_display_enable_invalidation(disp, true);
+    }
+}
+
 // Add a single temperature point (push mode)
 void ui_temp_graph_update_series(ui_temp_graph_t* graph, int series_id, float temp) {
     ui_temp_series_meta_t* meta = find_series(graph, series_id);
@@ -1841,13 +1856,16 @@ void ui_temp_graph_update_series(ui_temp_graph_t* graph, int series_id, float te
     }
 
     // Add point to series (shifts old data left, stored as deci-degrees)
-    lv_chart_set_next_value(graph->chart, meta->chart_series,
-                            static_cast<int32_t>(temp * TEMP_SCALE));
+    push_actual_sample(graph, meta, temp);
 
     helix::temp_graph_internal::temp_graph_tooltip_on_sample_pushed(graph, series_id);
 
     // Mirror the push into the parallel target buffer.
     push_target_sample(graph, meta);
+
+    if (!meta->visible) {
+        return; // nothing on screen changed
+    }
 
     // Update max visible temperature for gradient rendering
     update_max_visible_temp(graph);
@@ -1900,13 +1918,16 @@ void ui_temp_graph_update_series_with_time(ui_temp_graph_t* graph, int series_id
     }
 
     // Add point to series (shifts old data left, stored as deci-degrees)
-    lv_chart_set_next_value(graph->chart, meta->chart_series,
-                            static_cast<int32_t>(temp * TEMP_SCALE));
+    push_actual_sample(graph, meta, temp);
 
     helix::temp_graph_internal::temp_graph_tooltip_on_sample_pushed(graph, series_id);
 
     // Mirror the push into the parallel target buffer.
     push_target_sample(graph, meta);
+
+    if (!meta->visible) {
+        return; // nothing on screen changed
+    }
 
     // Update max visible temperature for gradient rendering
     update_max_visible_temp(graph);
@@ -2145,10 +2166,10 @@ void ui_temp_graph_set_temp_range(ui_temp_graph_t* graph, float min, float max) 
                             static_cast<int32_t>(min * TEMP_SCALE),
                             static_cast<int32_t>(max * TEMP_SCALE));
 
-    if (range_changed)
+    if (range_changed) {
         mark_gradient_cache_dirty(graph);
-
-    lv_obj_invalidate(graph->chart);
+        lv_obj_invalidate(graph->chart);
+    }
 
     spdlog::trace("[TempGraph] Temperature range set: {:.0f} - {:.0f}°C", min, max);
 }
@@ -2208,6 +2229,9 @@ void ui_temp_graph_set_y_axis(ui_temp_graph_t* graph, float increment, bool show
         return;
     }
 
+    if (graph->y_axis_increment == increment && graph->show_y_axis == show) {
+        return; // re-sent with every sample
+    }
     graph->y_axis_increment = increment;
     graph->show_y_axis = show;
 
