@@ -3390,6 +3390,45 @@ TEST_CASE("CFS Fork dialect leaves lane_data to the box and shows the RFID color
     CHECK(slot.color_rgb == 0xF75403u);
 }
 
+TEST_CASE("CFS Fork dialect: the box owns the spool's identity",
+          "[ams][cfs][flat][fork][k2oh][filament_slot_override]") {
+    auto flat_box = [](bool present, const std::string& material, const std::string& brand) {
+        json slots = json::array();
+        for (int i = 0; i < 4; ++i) {
+            const bool bay = i == 3 && present;
+            slots.push_back({{"index", i},
+                             {"present", bay},
+                             {"material", bay ? material : ""},
+                             {"brand", bay ? brand : ""},
+                             {"color", bay ? "#000000" : ""}});
+        }
+        return json{{"api_version", 1}, {"loaded_slot", -1}, {"slots", slots}};
+    };
+    CfsOverrideRig rig("cfs_fork_box_owns_identity");
+    rig.poll(flat_box(true, "PETG", "SUNLU"));
+
+    SlotInfo edit;
+    edit.material = "PETG";
+    edit.brand = "SUNLU";
+    edit.color_rgb = 0x000000;
+    REQUIRE(rig.backend->set_slot_info(3, edit, /*persist=*/true).success());
+
+    SECTION("a brand edited elsewhere shows") {
+        rig.poll(flat_box(true, "PETG", "3DJAKE"));
+        CHECK(rig.backend->get_slot_info(3).brand == "3DJAKE");
+    }
+    SECTION("a removed spool takes its user assignment with it") {
+        rig.poll(flat_box(false, "", ""));
+        CHECK_FALSE(CfsTestAccess::get_override(*rig.backend, 3).has_value());
+        auto slot = rig.backend->get_slot_info(3);
+        CHECK(slot.status == SlotStatus::EMPTY);
+        CHECK(slot.material.empty());
+
+        rig.poll(flat_box(true, "", "")); // the next spool, tag not read yet
+        CHECK(rig.backend->get_slot_info(3).material.empty());
+    }
+}
+
 TEST_CASE("CFS removal keeps a user-locked assignment for an unloaded slot",
           "[ams][cfs][presence][filament_slot_override]") {
     // A deliberate user assignment means "this is what belongs in this slot".

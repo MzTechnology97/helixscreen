@@ -920,6 +920,10 @@ struct SlotInfo {
     /// the fraction but not the weight (K2-OpenHost CFS: Kalico's rfid_percent).
     float remaining_fraction = -1.0f;
 
+    /// K2-OpenHost (CFS): no spool in the bay. Kalico keeps such a slot loaded, with
+    /// its profile, while the last of its filament is still in the path.
+    bool bay_empty = false;
+
     /// remaining_length_m is an estimate, not a reading (shown with a "~").
     bool remaining_estimated = false;
 
@@ -1010,7 +1014,7 @@ struct SlotInfo {
      * half-bar nobody reads as "unknown". Else nullopt (leave unchanged).
      */
     [[nodiscard]] std::optional<float> display_fill_level() const {
-        if (status == SlotStatus::EMPTY) {
+        if (status == SlotStatus::EMPTY || bay_empty) {
             return 0.0f;
         }
         if (total_weight_g > 0.0f && remaining_weight_g >= 0.0f) {

@@ -92,7 +92,9 @@ std::optional<ActiveMaterial> get_active_material() {
 
     // Priority 2: External spool
     auto ext_spool = ams.get_external_spool_info();
-    if (ext_spool.has_value()) {
+    // K2-OpenHost: a spool with no material would show as a nameless preset.
+    if (ext_spool.has_value() &&
+        (!ext_spool->material.empty() || ext_spool->nozzle_temp_min > 0)) {
         return build_active_material(*ext_spool);
     }
 

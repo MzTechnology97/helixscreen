@@ -1428,6 +1428,7 @@ AmsSystemInfo AmsBackendCfs::parse_flat_box_status(const nlohmann::json& box_jso
             const bool loaded = helix::json_util::safe_bool(slot_json, "loaded", false);
             slot.status =
                 loaded ? SlotStatus::LOADED : (present ? SlotStatus::AVAILABLE : SlotStatus::EMPTY);
+            slot.bay_empty = !present;
 
             // K2-OpenHost (Kalico): remaining filament. rfid_remaining_m is the
             // CFS's own count or Kalico's estimate (rfid_remaining_source says
@@ -4593,7 +4594,25 @@ void AmsBackendCfs::apply_overrides(SlotInfo& slot, int slot_index) {
     const auto [own_old_id, own_new_id] = own_write_expectation(slot_index, slot.spoolman_id);
     opts.suppress_rebind_firmware_old_id = own_old_id;
     opts.suppress_rebind_firmware_new_id = own_new_id;
+    const std::string box_brand = slot.brand;
+    const std::string box_name = slot.spool_name;
+    const std::string box_catalog_id = slot.catalog_id;
     const auto result = helix::ams::merge_override(slot, o, opts);
+
+    // K2-OpenHost (Kalico): brand, name and library profile live in the box and
+    // Mainsail edits them too, so what the box reports beats our saved copy.
+    if (schema_ == CfsSchema::Flat && macro_variant_ == CfsMacroVariant::Fork) {
+        if (!box_brand.empty()) {
+            slot.brand = box_brand;
+        }
+        if (!box_name.empty()) {
+            slot.spool_name = box_name;
+        }
+        if (!box_catalog_id.empty() && box_catalog_id != slot.catalog_id) {
+            slot.catalog_id = box_catalog_id;
+            slot.product_name.clear();
+        }
+    }
 
     // Presence is deliberately NOT touched here. An override says what the user
     // assigned to this bay, which is a permanent fact; presence is a live one.
@@ -4779,6 +4798,16 @@ bool AmsBackendCfs::clear_stale_override_on_removal_locked(SlotInfo& slot, int s
     // it carries our helix_locked_* keys, so another tool's colour/material-only
     // record is not retained over an empty bay.
     const auto& o = it->second;
+
+    // K2-OpenHost (Kalico): the box keeps the assignment itself and clears it when
+    // the spool leaves. Kept here, it would relabel the next spool put in this bay.
+    // A Spoolman link stays, as below.
+    if (schema_ == CfsSchema::Flat && macro_variant_ == CfsMacroVariant::Fork &&
+        slot.material.empty() && o.spoolman_id == 0) {
+        clear_override_locked(slot_index, slot);
+        return true;
+    }
+
     if (o.user_locked_color || o.user_locked_material) {
         return false;
     }
