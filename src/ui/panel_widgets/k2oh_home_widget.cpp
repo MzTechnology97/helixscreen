@@ -3,6 +3,8 @@
 
 #include "k2oh_home_widget.h"
 
+#include "ui_k2oh_widgets.h"
+
 #include "ui_button.h"
 #include "ui_fan_control_overlay.h"
 #include "ui_fonts.h"
@@ -57,26 +59,9 @@ constexpr uint32_t kTickMs = 2000;
 constexpr int kDryHumidity = 35;
 constexpr int kHumidHumidity = 55;
 
-lv_obj_t* child(lv_obj_t* parent, const char* name) {
-    return parent ? lv_obj_find_by_name(parent, name) : nullptr;
-}
-
-void set_text(lv_obj_t* parent, const char* name, const std::string& text) {
-    if (lv_obj_t* obj = child(parent, name)) {
-        lv_label_set_text(obj, text.c_str());
-    }
-}
-
-void set_hidden(lv_obj_t* obj, bool hidden) {
-    if (!obj) {
-        return;
-    }
-    if (hidden) {
-        lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
-    } else {
-        lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN);
-    }
-}
+using ui::k2oh::child;
+using ui::k2oh::set_hidden;
+using ui::k2oh::set_text;
 
 std::string degrees(int deci) {
     return std::to_string(static_cast<int>(std::lround(deci / 10.0)));
@@ -348,12 +333,8 @@ void K2ohHomeWidget::refresh_job() {
                 lv_tr("Ends") + " " + ui::format_time(&end_tm);
     }
     set_text(root_, "job_times", times);
-    if (lv_obj_t* img = child(root_, "thumb")) {
-        const char* path = lv_subject_get_string(printer_state_.get_print_thumbnail_path_subject());
-        if (path && *path) {
-            lv_image_set_src(img, path);
-        }
-    }
+    ui::k2oh::set_image(child(root_, "thumb"),
+                        lv_subject_get_string(printer_state_.get_print_thumbnail_path_subject()));
 }
 
 void K2ohHomeWidget::build_preheat() {
@@ -489,13 +470,9 @@ void K2ohHomeWidget::refresh_temps() {
         // Blue while cold, amber while heating, green within 2 °C of the target.
         const bool at_target = goal > 0 && std::abs(temp - goal) <= 20;
         const char* state = goal <= 0 ? "primary" : at_target ? "success" : "warning";
-        if (lv_obj_t* label = child(root_, row.value)) {
-            lv_obj_set_style_text_color(label, theme_manager_get_color(goal <= 0 ? "text" : state),
-                                        LV_PART_MAIN);
-        }
-        if (lv_obj_t* icon = child(root_, row.icon)) {
-            ui_icon_set_variant(icon, state);
-        }
+        ui::k2oh::set_text_color(child(root_, row.value),
+                                 theme_manager_get_color(goal <= 0 ? "text" : state));
+        ui::k2oh::set_icon_variant(child(root_, row.icon), state);
         if (row.target) {
             set_text(root_, row.target, goal > 0 ? "/ " + degrees(goal) + "°" : "°C");
         }
@@ -638,9 +615,10 @@ void K2ohHomeWidget::refresh_cfs() {
         Spool& s = spools_[i];
         const bool is_external = external && slots[i] == &*external;
         lv_label_set_text(s.number, is_external ? "E" : std::to_string(slot.global_index + 1).c_str());
-        const bool empty = !is_external && (slot.status == SlotStatus::EMPTY || slot.status == SlotStatus::UNKNOWN);
+        const bool empty = !is_external && (slot.bay_empty || slot.status == SlotStatus::EMPTY ||
+                                            slot.status == SlotStatus::UNKNOWN);
         const bool unknown = !empty && slot.material.empty();
-        const float raw = slot.get_remaining_percent();
+        const float raw = empty ? -1.0f : slot.get_remaining_percent();
         const int pct = raw < 0 ? -1 : std::clamp(static_cast<int>(std::lround(raw)), 0, 100);
         const bool low = pct >= 0 && pct <= kLowPercent;
         const lv_color_t filament = lv_color_hex(slot.color_rgb);
@@ -650,7 +628,7 @@ void K2ohHomeWidget::refresh_cfs() {
         lv_obj_set_style_bg_opa(s.root, loaded ? LV_OPA_20 : LV_OPA_TRANSP, LV_PART_MAIN);
         set_hidden(s.tag, !loaded);
         lv_label_set_text(s.tag_label, lv_tr(printing ? "IN USE" : "IN HEAD"));
-        set_hidden(s.unknown, !(empty || unknown));
+        set_hidden(s.unknown, !unknown);
         lv_arc_set_value(s.ring, std::max(pct, 0));
         lv_obj_set_style_arc_color(s.ring, low ? theme_manager_get_color("warning") : filament,
                                    LV_PART_INDICATOR);

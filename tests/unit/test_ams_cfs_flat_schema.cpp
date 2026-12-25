@@ -447,6 +447,21 @@ TEST_CASE("CFS flat schema: slot status transitions", "[ams][cfs][flat]") {
         REQUIRE(info.units[0].slots[1].is_present() == false);
     }
 
+    // K2-OpenHost: the spool ran out or was pulled with filament still in the head.
+    SECTION("a loaded slot with no spool in the bay says so") {
+        json box = make_flat_box_json();
+        box["slots"][2]["loaded"] = true;
+        box["slots"][2]["present"] = false;
+        box["loaded_slot"] = 2;
+
+        auto info = AmsBackendCfs::parse_box_status(box);
+        const SlotInfo& slot = info.units[0].slots[2];
+        CHECK(slot.status == SlotStatus::LOADED); // still what feeds the head
+        CHECK(slot.bay_empty);
+        CHECK(slot.display_fill_pct() == 0);
+        CHECK_FALSE(info.units[0].slots[1].bay_empty);
+    }
+
     SECTION("loaded_slot -1 leaves current_slot unset") {
         auto info = AmsBackendCfs::parse_box_status(make_flat_box_json());
         REQUIRE(info.current_slot == -1);

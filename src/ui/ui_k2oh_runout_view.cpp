@@ -3,6 +3,8 @@
 
 #include "ui_k2oh_runout_view.h"
 
+#include "ui_k2oh_widgets.h"
+
 #include "ui_button.h"
 #include "ui_error_reporting.h"
 #include "ui_icon.h"
@@ -31,9 +33,7 @@ namespace helix::ui {
 
 namespace {
 
-lv_obj_t* child(lv_obj_t* parent, const char* name) {
-    return parent ? lv_obj_find_by_name(parent, name) : nullptr;
-}
+using k2oh::child;
 
 nlohmann::json box_field(const char* key) {
 #if HELIX_HAS_CFS

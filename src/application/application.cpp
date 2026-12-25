@@ -4164,8 +4164,9 @@ int Application::main_loop() {
             // Check display sleep
             m_display->check_display_sleep();
 
-            // Periodic full-screen invalidation on fbdev (self-heal kernel console bleed-through)
-            if (needs_fb_self_heal &&
+            // Periodic full-screen invalidation on fbdev (self-heal kernel console bleed-through).
+            // K2-OpenHost: it costs ~55 ms on the T113, so not while someone uses the screen.
+            if (needs_fb_self_heal && lv_display_get_inactive_time(nullptr) > 2000 &&
                 (current_tick - last_fb_selfheal_tick) >= FB_SELFHEAL_INTERVAL_MS) {
                 lv_obj_invalidate(lv_screen_active());
                 last_fb_selfheal_tick = current_tick;

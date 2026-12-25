@@ -1147,6 +1147,7 @@ TEST_CASE_METHOD(TempGraphTestFixture, "ui_temp_graph: clear_series zeroes targe
 // exercise edge cases (all-zero, all-positive, mid-zeros, single-sample runs)
 // without spinning up a real chart.
 
+#include <algorithm>
 #include <utility>
 #include <vector>
 
@@ -1383,5 +1384,41 @@ TEST_CASE_METHOD(TempGraphTestFixture,
     ui_temp_graph_set_features(graph, feats | TEMP_GRAPH_FEATURE_GRADIENTS);
     REQUIRE(ui_temp_graph_gradient_cache_is_dirty(graph));
 
+    ui_temp_graph_destroy(graph);
+}
+
+TEST_CASE_METHOD(TempGraphTestFixture,
+                 "ui_temp_graph: a hidden series stores its samples without repainting",
+                 "[temp_graph][k2oh]") {
+    ui_temp_graph_t* graph = ui_temp_graph_create(screen);
+    REQUIRE(graph != nullptr);
+    lv_obj_t* previous = lv_screen_active();
+    lv_screen_load(screen);
+    lv_obj_set_size(ui_temp_graph_get_chart(graph), 400, 200);
+    lv_obj_update_layout(screen);
+    const int shown = ui_temp_graph_add_series(graph, "Nozzle", lv_color_hex(0xFF0000));
+    const int hidden = ui_temp_graph_add_series(graph, "Fan", lv_color_hex(0x00FF00));
+    ui_temp_graph_show_series(graph, hidden, false);
+
+    int areas = 0;
+    lv_display_t* disp = lv_obj_get_display(screen);
+    auto count = [](lv_event_t* e) { ++*static_cast<int*>(lv_event_get_user_data(e)); };
+    lv_display_add_event_cb(disp, count, LV_EVENT_INVALIDATE_AREA, &areas);
+
+    ui_temp_graph_update_series(graph, hidden, 40.0f);
+    CHECK(areas == 0);
+    ui_temp_graph_update_series(graph, shown, 200.0f);
+    CHECK(areas > 0);
+
+    // The sample is there when the series is shown.
+    auto& meta = graph->series_meta[1];
+    REQUIRE(meta.id == hidden);
+    const int32_t* points = lv_chart_get_series_y_array(graph->chart, meta.chart_series);
+    CHECK(std::count(points, points + graph->point_count, 400) == 1);
+
+    lv_display_remove_event_cb_with_user_data(disp, count, &areas);
+    if (previous) {
+        lv_screen_load(previous);
+    }
     ui_temp_graph_destroy(graph);
 }

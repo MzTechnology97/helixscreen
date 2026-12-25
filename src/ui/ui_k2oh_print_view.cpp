@@ -3,6 +3,8 @@
 
 #include "ui_k2oh_print_view.h"
 
+#include "ui_k2oh_widgets.h"
+
 #include "ui_button.h"
 #include "ui_format_utils.h"
 #include "ui_k2oh_cfs_view.h"
@@ -35,26 +37,9 @@ constexpr int kArcWidth = 12;
 // Elapsed time and the end clock move every second without a subject per tick.
 constexpr uint32_t kTickMs = 5000;
 
-lv_obj_t* child(lv_obj_t* parent, const char* name) {
-    return parent ? lv_obj_find_by_name(parent, name) : nullptr;
-}
-
-// refresh() runs on every temperature update (4 Hz while printing), so the
-// setters below skip unchanged values: each write invalidates the widget, and
-// on the K2's T113 redrawing the whole view cost 10-20 frames over 33 ms per 10 s.
-void set_text(lv_obj_t* parent, const char* name, const std::string& text) {
-    if (lv_obj_t* obj = child(parent, name)) {
-        if (std::strcmp(lv_label_get_text(obj), text.c_str()) != 0) {
-            lv_label_set_text(obj, text.c_str());
-        }
-    }
-}
-
-void set_hidden(lv_obj_t* obj, bool hidden) {
-    if (obj && lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN) != hidden) {
-        lv_obj_set_flag(obj, LV_OBJ_FLAG_HIDDEN, hidden);
-    }
-}
+using k2oh::child;
+using k2oh::set_hidden;
+using k2oh::set_text;
 
 std::string degrees(int deci) {
     return std::to_string(static_cast<int>(std::lround(deci / 10.0))) + "°";
@@ -189,16 +174,8 @@ void K2ohPrintView::refresh() {
              layers > 0 ? std::string(lv_tr("layer")) + " " + std::to_string(layer) + " / " +
                               std::to_string(layers)
                         : "");
-    if (lv_obj_t* img = child(root_, "thumb")) {
-        const char* path = lv_subject_get_string(ps.get_print_thumbnail_path_subject());
-        // Setting the same file again re-reads its header and relayouts the image.
-        const void* src = lv_image_get_src(img);
-        if (path && *path &&
-            (!src || lv_image_src_get_type(src) != LV_IMAGE_SRC_FILE ||
-             std::strcmp(static_cast<const char*>(src), path) != 0)) {
-            lv_image_set_src(img, path);
-        }
-    }
+    k2oh::set_image(child(root_, "thumb"),
+                    lv_subject_get_string(ps.get_print_thumbnail_path_subject()));
 
     // The start macro's own progress line, between "not started" (0) and "done" (10).
     const int phase = lv_subject_get_int(ps.get_print_start_phase_subject());
