@@ -508,7 +508,7 @@ void MotionPanel::update_jog_pad_enabled() {
 
 void MotionPanel::update_z_axis_label(bool bed_moves) {
     bed_moves_ = bed_moves; // Store for Z button direction inversion
-    const char* label = bed_moves ? "Bed" : "Print Head";
+    const char* label = lv_tr(bed_moves ? "Bed" : "Print Head");
     std::strncpy(z_axis_label_buf_, label, sizeof(z_axis_label_buf_) - 1);
     z_axis_label_buf_[sizeof(z_axis_label_buf_) - 1] = '\0';
     lv_subject_copy_string(&z_axis_label_subject_, z_axis_label_buf_);

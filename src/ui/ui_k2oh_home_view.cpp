@@ -3,6 +3,8 @@
 
 #include "ui_k2oh_home_view.h"
 
+#include "ui_k2oh_widgets.h"
+
 #include "ui_format_utils.h"
 #include "ui_icon.h"
 #include "theme_manager.h"
@@ -112,9 +114,7 @@ constexpr Placement kLayout[] = {
     {"k2oh_light", 3, 2, 1, 2}, {"k2oh_fans", 4, 2, 2, 2},
 };
 
-lv_obj_t* child(lv_obj_t* parent, const char* name) {
-    return parent ? lv_obj_find_by_name(parent, name) : nullptr;
-}
+using k2oh::child;
 
 } // namespace
 

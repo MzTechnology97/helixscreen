@@ -3,6 +3,8 @@
 
 #include "ui_k2oh_cfs_view.h"
 
+#include "ui_k2oh_widgets.h"
+
 #include "ui/ui_lazy_panel_helper.h"
 #include "ui_panel_motion.h"
 
@@ -49,26 +51,9 @@ constexpr int kExternal = -2;
 // read the box's limit once it does.
 constexpr float kHumidLimitPct = 50.0f;
 
-lv_obj_t* child(lv_obj_t* parent, const char* name) {
-    return parent ? lv_obj_find_by_name(parent, name) : nullptr;
-}
-
-void set_text(lv_obj_t* parent, const char* name, const std::string& text) {
-    if (lv_obj_t* obj = child(parent, name)) {
-        lv_label_set_text(obj, text.c_str());
-    }
-}
-
-void set_hidden(lv_obj_t* obj, bool hidden) {
-    if (!obj) {
-        return;
-    }
-    if (hidden) {
-        lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
-    } else {
-        lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN);
-    }
-}
+using k2oh::child;
+using k2oh::set_hidden;
+using k2oh::set_text;
 
 void set_enabled(lv_obj_t* obj, bool enabled) {
     if (!obj) {
@@ -87,7 +72,7 @@ int percent_of(const SlotInfo& slot) {
 }
 
 bool is_empty(const SlotInfo& slot) {
-    return slot.status == SlotStatus::EMPTY || slot.status == SlotStatus::UNKNOWN;
+    return slot.bay_empty || slot.status == SlotStatus::EMPTY || slot.status == SlotStatus::UNKNOWN;
 }
 
 /// The groups of spools that back each other up (two or more), each in swap
@@ -170,7 +155,10 @@ namespace {
 
 /// Rail highlight for the overlays opened from it: 1 = CFS, 2 = Motion, 0 = back to
 /// the bound active-panel look. Local styles, so they win over the bound ones.
+int g_marked = 0;
+
 void mark_rail(int which) {
+    g_marked = which;
     static constexpr const char* kEntries[] = {
         "nav_btn_home",     "nav_btn_print",    "nav_btn_cfs",      "nav_btn_motion",
         "nav_btn_controls", "nav_btn_filament", "nav_btn_settings", "nav_btn_advanced"};
@@ -199,12 +187,41 @@ void mark_rail(int which) {
     }
 }
 
-void mark_rail_until_closed(lv_obj_t* overlay, int which) {
-    if (!overlay) {
-        return;
+/// Call before the push: the rail shown beside an overlay is a snapshot the push takes.
+/// Queued like the push, so both run after leave_overlays().
+void queue_mark_rail(int which) {
+    queue_update([which]() { mark_rail(which); });
+}
+
+/// Queued, so it runs after leave_overlays() dropped the previous close callbacks.
+void unmark_rail_on_close(lv_obj_t* overlay, int which) {
+    queue_update([overlay, which]() {
+        if (!overlay || !lv_obj_is_valid(overlay)) {
+            mark_rail(0);
+            return;
+        }
+        NavigationManager::instance().register_overlay_close_callback(overlay, [which]() {
+            // The close of the page left behind can land after the next one is marked.
+            if (g_marked == which) {
+                mark_rail(0);
+            }
+        });
+    });
+}
+
+/// A rail entry switches pages like the others: it closes what is open first.
+/// Stacked instead, CFS > Motion > CFS found CFS already in the stack and the tap
+/// did nothing. False when @p overlay is the page on screen already.
+bool leave_overlays(lv_obj_t* overlay) {
+    auto& nav = NavigationManager::instance();
+    if (!nav.has_open_overlays()) {
+        return true;
     }
-    mark_rail(which);
-    NavigationManager::instance().register_overlay_close_callback(overlay, []() { mark_rail(0); });
+    if (overlay && nav.is_panel_on_top(overlay)) {
+        return false;
+    }
+    nav.request_panel(nav.get_active(), NavigationManager::SwitchDispatch::Queued);
+    return true;
 }
 
 } // namespace
@@ -216,14 +233,20 @@ void k2oh_open_cfs_page() {
     }
     if (lv_obj_t* panel_obj = ams_panel.get_panel()) {
         NavigationManager::instance().register_overlay_instance(panel_obj, &ams_panel);
+        queue_mark_rail(1);
         NavigationManager::instance().push_overlay(panel_obj);
+        // Its close callback also replaces the stock one, which destroys the page:
+        // building it again takes ~0.5 s on the T113, which has the memory to keep it.
+        unmark_rail_on_close(panel_obj, 1);
     }
 }
 
 void k2oh_register_nav_callbacks() {
     lv_xml_register_event_cb(nullptr, "k2oh_nav_cfs_clicked", [](lv_event_t* /*e*/) {
+        if (!leave_overlays(g_marked == 1 ? get_global_ams_panel().get_panel() : nullptr)) {
+            return;
+        }
         k2oh_open_cfs_page();
-        mark_rail_until_closed(get_global_ams_panel().get_panel(), 1);
     });
     lv_xml_register_event_cb(nullptr, "k2oh_nav_print_clicked", [](lv_event_t* /*e*/) {
         NavigationManager::instance().set_active(PanelId::PrintSelect);
@@ -231,9 +254,13 @@ void k2oh_register_nav_callbacks() {
     lv_xml_register_event_cb(nullptr, "k2oh_nav_motion_clicked", [](lv_event_t* /*e*/) {
         // The same overlay as Controls > Motion, cached for the process.
         static lv_obj_t* motion = nullptr;
+        if (!leave_overlays(motion)) {
+            return;
+        }
+        queue_mark_rail(2);
         helix::ui::lazy_create_and_push_overlay<MotionPanel>(get_global_motion_panel, motion,
                                                              lv_screen_active(), "Motion", "K2ohNav");
-        mark_rail_until_closed(motion, 2);
+        unmark_rail_on_close(motion, 2);
     });
 }
 
@@ -486,7 +513,7 @@ void K2ohCfsView::update_card(Card& card, const SlotInfo& slot, bool loaded, boo
     lv_obj_t* root = card.root;
     const bool empty = is_empty(slot);
     const bool unknown = !empty && slot.material.empty();
-    const int pct = percent_of(slot);
+    const int pct = empty ? -1 : percent_of(slot);
     const bool low = pct >= 0 && pct <= kLowPercent;
     const lv_color_t filament = lv_color_hex(slot.color_rgb);
 
@@ -508,8 +535,12 @@ void K2ohCfsView::update_card(Card& card, const SlotInfo& slot, bool loaded, boo
     set_text(root, "in_use_label", lv_tr(printing ? "IN USE" : "LOADED"));
 
     if (empty) {
+        // The spool is gone but its last filament still feeds the head.
         set_text(root, "material_label", lv_tr("Empty"));
-        set_text(root, "brand_label", "");
+        set_text(root, "brand_label",
+                 loaded ? std::string(slot.material) + (slot.material.empty() ? "" : " ") +
+                              lv_tr("still in the head")
+                        : "");
     } else if (unknown) {
         set_text(root, "material_label", lv_tr("Not recognised"));
         set_text(root, "brand_label",

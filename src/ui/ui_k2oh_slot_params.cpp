@@ -3,6 +3,8 @@
 
 #include "ui_k2oh_slot_params.h"
 
+#include "ui_k2oh_widgets.h"
+
 #include "ui_error_reporting.h"
 #include "ui_k2oh_cfs_view.h"
 
@@ -39,15 +41,8 @@ struct State {
     bool has_pa = false;
 };
 
-lv_obj_t* child(lv_obj_t* parent, const char* name) {
-    return parent ? lv_obj_find_by_name(parent, name) : nullptr;
-}
-
-void set_text(lv_obj_t* parent, const char* name, const std::string& text) {
-    if (lv_obj_t* obj = child(parent, name)) {
-        lv_label_set_text(obj, text.c_str());
-    }
-}
+using k2oh::child;
+using k2oh::set_text;
 
 nlohmann::json box_field(const char* key) {
 #if HELIX_HAS_CFS
